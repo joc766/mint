@@ -258,6 +258,17 @@ export function ExpenseList({ selectedMonth = new Date() }) {
 
   // Handle inline category change
   const handleCategoryChange = async (transactionId: number, categoryId: string | null) => {
+    // Only allow category changes for expense transactions
+    const transaction = transactions.find((t) => t.id === transactionId)
+    if (!transaction || transaction.transaction_type !== "expense") {
+      toast({
+        title: "Error",
+        description: "Categories can only be set for expense transactions",
+        variant: "destructive",
+      })
+      return
+    }
+
     let custom_category_id: number | null = null
     let custom_subcategory_id: number | null = null
 
@@ -283,6 +294,17 @@ export function ExpenseList({ selectedMonth = new Date() }) {
 
   // Handle inline subcategory change
   const handleSubcategoryChange = async (transactionId: number, subcategoryId: string | null, categoryId?: number) => {
+    // Only allow subcategory changes for expense transactions
+    const transaction = transactions.find((t) => t.id === transactionId)
+    if (!transaction || transaction.transaction_type !== "expense") {
+      toast({
+        title: "Error",
+        description: "Categories can only be set for expense transactions",
+        variant: "destructive",
+      })
+      return
+    }
+
     let custom_category_id: number | null = null
     let custom_subcategory_id: number | null = null
 
@@ -335,6 +357,23 @@ export function ExpenseList({ selectedMonth = new Date() }) {
       })
       return
     }
+
+    // Filter to only expense transactions
+    const selectedExpenses = filteredExpenses.filter(
+      (expense) => selectedTransactionIds.has(expense.id) && expense.transaction_type === "expense"
+    )
+
+    if (selectedExpenses.length === 0) {
+      toast({
+        title: "No Expenses Selected",
+        description: "Categories can only be set for expense transactions. Please select at least one expense transaction.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    // Update selectedTransactionIds to only include expenses
+    setSelectedTransactionIds(new Set(selectedExpenses.map((e) => e.id)))
     setIsBulkCategorizeOpen(true)
   }
 

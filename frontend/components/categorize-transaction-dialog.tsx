@@ -214,12 +214,15 @@ export function CategorizeTransactionDialog({
             </Select>
           </div>
 
-          {transactionType === "expense" && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="category">Category (Optional)</Label>
-              <Select value={selectedCategoryId || undefined} onValueChange={handleCategoryChange}>
-                <SelectTrigger id="category">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="category">Category {transactionType === "expense" ? "(Optional)" : ""}</Label>
+              <Select 
+                value={selectedCategoryId || undefined} 
+                onValueChange={handleCategoryChange}
+                disabled={transactionType !== "expense"}
+              >
+                <SelectTrigger id="category" disabled={transactionType !== "expense"}>
                   {selectedCategoryId ? (
                     (() => {
                       const selectedCategory = categories.find((cat) => String(cat.id) === String(selectedCategoryId))
@@ -233,31 +236,33 @@ export function CategorizeTransactionDialog({
                       )
                     })()
                   ) : (
-                    <SelectValue placeholder="Select category" />
+                    <SelectValue placeholder={transactionType === "expense" ? "Select category" : "N/A for non-expense transactions"} />
                   )}
                 </SelectTrigger>
-                <SelectContent>
-                  {categories.length === 0 ? (
-                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No categories available</div>
-                  ) : (
-                    <>
-                      <SelectItem value="__clear__">
-                        <span className="text-muted-foreground">Clear selection</span>
-                      </SelectItem>
-                      {categories.map((category) => (
-                        <SelectItem key={category.id} value={String(category.id)}>
-                          {category.icon && <span className="mr-2">{category.icon}</span>}
-                          {category.name}
+                {transactionType === "expense" && (
+                  <SelectContent>
+                    {categories.length === 0 ? (
+                      <div className="px-2 py-1.5 text-sm text-muted-foreground">No categories available</div>
+                    ) : (
+                      <>
+                        <SelectItem value="__clear__">
+                          <span className="text-muted-foreground">Clear selection</span>
                         </SelectItem>
-                      ))}
-                    </>
-                  )}
-                </SelectContent>
+                        {categories.map((category) => (
+                          <SelectItem key={category.id} value={String(category.id)}>
+                            {category.icon && <span className="mr-2">{category.icon}</span>}
+                            {category.name}
+                          </SelectItem>
+                        ))}
+                      </>
+                    )}
+                  </SelectContent>
+                )}
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="subcategory">Subcategory (Optional)</Label>
+              <Label htmlFor="subcategory">Subcategory {transactionType === "expense" ? "(Optional)" : ""}</Label>
               <Select
                 value={selectedSubcategoryId || undefined}
                 onValueChange={(value) => {
@@ -274,8 +279,9 @@ export function CategorizeTransactionDialog({
                     }
                   }
                 }}
+                disabled={transactionType !== "expense" || !selectedCategoryId}
               >
-                <SelectTrigger id="subcategory">
+                <SelectTrigger id="subcategory" disabled={transactionType !== "expense" || !selectedCategoryId}>
                   {selectedSubcategoryId ? (
                     (() => {
                       const selectedSubcategory = subcategories.find((sub) => String(sub.id) === String(selectedSubcategoryId))
@@ -289,30 +295,31 @@ export function CategorizeTransactionDialog({
                       )
                     })()
                   ) : (
-                    <SelectValue placeholder="Select subcategory" />
+                    <SelectValue placeholder={transactionType === "expense" ? (selectedCategoryId ? "Select subcategory" : "Select category first") : "N/A for non-expense transactions"} />
                   )}
                 </SelectTrigger>
-                <SelectContent>
-                  {subcategories.length === 0 ? (
-                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No subcategories available</div>
-                  ) : (
-                    <>
-                      <SelectItem value="__clear__">
-                        <span className="text-muted-foreground">Clear selection</span>
-                      </SelectItem>
-                      {subcategories.map((subcategory) => (
-                        <SelectItem key={subcategory.id} value={String(subcategory.id)}>
-                          {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
-                          {subcategory.name}
+                {transactionType === "expense" && (
+                  <SelectContent>
+                    {subcategories.length === 0 ? (
+                      <div className="px-2 py-1.5 text-sm text-muted-foreground">No subcategories available</div>
+                    ) : (
+                      <>
+                        <SelectItem value="__clear__">
+                          <span className="text-muted-foreground">Clear selection</span>
                         </SelectItem>
-                      ))}
-                    </>
-                  )}
-                </SelectContent>
+                        {subcategories.map((subcategory) => (
+                          <SelectItem key={subcategory.id} value={String(subcategory.id)}>
+                            {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
+                            {subcategory.name}
+                          </SelectItem>
+                        ))}
+                      </>
+                    )}
+                  </SelectContent>
+                )}
               </Select>
             </div>
           </div>
-          )}
 
           <div className="space-y-2">
             <Label htmlFor="notes">Notes (Optional)</Label>
