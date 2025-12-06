@@ -14,6 +14,7 @@ import { useCategories } from "@/contexts/categories-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useBudget } from "@/contexts/budget-context"
 import { apiClient } from "@/lib/api-client"
+import { ArrowLeft, FileSpreadsheet } from "lucide-react"
 import type { CategoryResponse, TransactionResponse, SubcategoryResponse } from "@/lib/types"
 
 function CategoryPageContent() {
@@ -80,7 +81,7 @@ function CategoryPageContent() {
         setIsLoading(false)
         return
       }
-      
+
       // If categories are empty, fetch them first
       if (categories.length === 0) {
         try {
@@ -94,7 +95,7 @@ function CategoryPageContent() {
           return
         }
       }
-      
+
       // Now find the category in the loaded categories
       const foundCategory = categories.find((cat) => String(cat.id) === String(categoryId))
       setCategory(foundCategory || null)
@@ -106,7 +107,7 @@ function CategoryPageContent() {
         // Loading will be set to false by the calculation effect once data is ready
       }
     }
-    
+
     loadCategory()
   }, [categoryId, categories, fetchCategories])
 
@@ -114,7 +115,7 @@ function CategoryPageContent() {
   useEffect(() => {
     const loadSubcategories = async () => {
       if (!categoryId) return
-      
+
       try {
         const { data } = await apiClient.get<SubcategoryResponse[]>(`/subcategories/?category_id=${categoryId}`)
         if (data) setSubcategories(data)
@@ -124,7 +125,7 @@ function CategoryPageContent() {
         setSubcategories([])
       }
     }
-    
+
     loadSubcategories()
   }, [categoryId])
 
@@ -132,11 +133,11 @@ function CategoryPageContent() {
   useEffect(() => {
     const fetchKey = `budget-${monthKey}`
     if (fetchingRef.current === fetchKey) return // Already fetching
-    
+
     const loadBudget = async () => {
       const year = selectedMonth.getFullYear()
       const month = selectedMonth.getMonth() + 1
-      
+
       fetchingRef.current = fetchKey
       try {
         await fetchMonthlyBudget(year, month)
@@ -150,7 +151,7 @@ function CategoryPageContent() {
         }
       }
     }
-    
+
     loadBudget()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKey]) // Use monthKey instead of selectedMonth and fetchMonthlyBudget
@@ -158,10 +159,10 @@ function CategoryPageContent() {
   // Fetch transactions for selected month
   useEffect(() => {
     if (!categoryId) return
-    
+
     const fetchKey = `transactions-${monthKey}-${categoryId}`
     if (fetchingRef.current === fetchKey) return // Already fetching
-    
+
     const loadTransactions = async () => {
       // Use local date formatting to avoid timezone issues
       const year = selectedMonth.getFullYear()
@@ -169,13 +170,13 @@ function CategoryPageContent() {
       const startDate = `${year}-${String(month).padStart(2, '0')}-01`
       const lastDay = new Date(year, month, 0).getDate() // Get last day of month
       const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-      
+
       fetchingRef.current = fetchKey
       try {
-        await fetchTransactions({ 
-          start_date: startDate, 
-          end_date: endDate, 
-          category_id: Number.parseInt(categoryId) 
+        await fetchTransactions({
+          start_date: startDate,
+          end_date: endDate,
+          category_id: Number.parseInt(categoryId)
         })
         setFetchError(null)
       } catch (err) {
@@ -187,7 +188,7 @@ function CategoryPageContent() {
         }
       }
     }
-    
+
     loadTransactions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKey, categoryId]) // Use monthKey instead of selectedMonth and fetchTransactions
@@ -198,9 +199,9 @@ function CategoryPageContent() {
     if (!category || !categoryId) {
       return
     }
-    
+
     setIsLoading(true)
-    
+
     // Find budget entries for this category in the current month's budget
     let budget = 0
     const subcategoryBudgetList: Array<{
@@ -212,38 +213,38 @@ function CategoryPageContent() {
       remaining: number
       percentUsed: number
     }> = []
-    
+
     const year = selectedMonth.getFullYear()
     const month = selectedMonth.getMonth() + 1
-    
+
     // Filter transactions for this category and month first
     // Include transactions that have this category_id directly, or have a subcategory that belongs to this category
     const subcategoryIds = subcategories.map((s) => typeof s.id === "string" ? Number.parseInt(s.id, 10) : s.id)
     const filteredExpenses = transactions.filter((t) => {
       const expenseDate = new Date(t.date)
-      const isCorrectMonth = 
+      const isCorrectMonth =
         expenseDate.getMonth() === selectedMonth.getMonth() &&
         expenseDate.getFullYear() === selectedMonth.getFullYear()
-      
+
       if (!isCorrectMonth || Number(t.amount) >= 0) return false // Only expenses
-      
+
       // Transaction has this category directly
       if (t.custom_category_id === Number.parseInt(categoryId!)) {
         return true
       }
-      
+
       // Transaction has a subcategory that belongs to this category
       if (t.custom_subcategory_id && subcategoryIds.includes(t.custom_subcategory_id)) {
         return true
       }
-      
+
       return false
     })
 
     // Apply sorting to filtered expenses
     const sortedExpenses = [...filteredExpenses].sort((a, b) => {
       let comparison = 0
-      
+
       if (sortBy === "date") {
         // Sort by date
         const dateA = new Date(a.date).getTime()
@@ -255,11 +256,11 @@ function CategoryPageContent() {
         const amountB = Number(b.amount) || 0
         comparison = amountB - amountA // Default: largest positive first, then most negative (desc)
       }
-      
+
       // Reverse if ascending
       return sortDirection === "asc" ? -comparison : comparison
     })
-    
+
     setCategoryExpenses(sortedExpenses)
 
     // Calculate total spent
@@ -273,28 +274,28 @@ function CategoryPageContent() {
       const parsedCategoryId = Number.parseInt(categoryId!)
       const categoryBudgetEntry = budgetTemplate.entries.find(
         (entry) => {
-          const entryCategoryId = typeof entry.category_id === "string" 
-            ? Number.parseInt(entry.category_id, 10) 
+          const entryCategoryId = typeof entry.category_id === "string"
+            ? Number.parseInt(entry.category_id, 10)
             : entry.category_id
           return entryCategoryId === parsedCategoryId && entry.subcategory_id === null
         }
       )
       if (categoryBudgetEntry) {
-        budget = typeof categoryBudgetEntry.budgeted_amount === "string" 
-          ? Number.parseFloat(categoryBudgetEntry.budgeted_amount) 
+        budget = typeof categoryBudgetEntry.budgeted_amount === "string"
+          ? Number.parseFloat(categoryBudgetEntry.budgeted_amount)
           : categoryBudgetEntry.budgeted_amount || 0
       }
-      
+
       // Find all subcategory budget entries for this category
       const subcategoryEntries = budgetTemplate.entries.filter(
         (entry) => {
-          const entryCategoryId = typeof entry.category_id === "string" 
-            ? Number.parseInt(entry.category_id, 10) 
+          const entryCategoryId = typeof entry.category_id === "string"
+            ? Number.parseInt(entry.category_id, 10)
             : entry.category_id
           return entryCategoryId === parsedCategoryId && entry.subcategory_id !== null
         }
       )
-      
+
       subcategoryEntries.forEach((entry) => {
         const subcategoryId = entry.subcategory_id
         if (subcategoryId === null) return
@@ -307,15 +308,15 @@ function CategoryPageContent() {
           const subcategorySpending = filteredExpenses
             .filter((t) => t.custom_subcategory_id === entry.subcategory_id)
             .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0)
-          
-          const subcategoryBudget = typeof entry.budgeted_amount === "string" 
-            ? Number.parseFloat(entry.budgeted_amount) 
+
+          const subcategoryBudget = typeof entry.budgeted_amount === "string"
+            ? Number.parseFloat(entry.budgeted_amount)
             : entry.budgeted_amount || 0
           const subcategoryRemaining = subcategoryBudget - subcategorySpending
           const subcategoryPercentUsed = subcategoryBudget > 0
             ? Math.min(Math.round((subcategorySpending / subcategoryBudget) * 100), 100)
             : 0
-          
+
           subcategoryBudgetList.push({
             id: entry.id,
             name: subcategory.name,
@@ -330,7 +331,7 @@ function CategoryPageContent() {
     }
     setCategoryBudget(budget)
     setSubcategoryBudgets(subcategoryBudgetList)
-    
+
     setIsLoading(false)
   }, [transactions, monthKey, categoryId, budgetTemplate, subcategories, selectedMonth, category, sortBy, sortDirection])
 
@@ -351,10 +352,10 @@ function CategoryPageContent() {
 
   // Calculate remaining budget: category budget - total spending (category-level + subcategory spending)
   // totalSpent already includes all spending for this category (both category-level and subcategory transactions)
-  const remaining = categoryBudget > 0 
+  const remaining = categoryBudget > 0
     ? categoryBudget - totalSpent
     : 0
-  const percentUsed = categoryBudget > 0 
+  const percentUsed = categoryBudget > 0
     ? Math.min(Math.round((totalSpent / categoryBudget) * 100), 100)
     : 0
 
@@ -414,9 +415,8 @@ function CategoryPageContent() {
                     </div>
                     <div className="relative h-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                       <div
-                        className={`h-full ${
-                          percentUsed >= 100 ? "bg-red-500" : percentUsed >= 75 ? "bg-amber-500" : "bg-emerald-500"
-                        }`}
+                        className={`h-full ${percentUsed >= 100 ? "bg-red-500" : percentUsed >= 75 ? "bg-amber-500" : "bg-emerald-500"
+                          }`}
                         style={{ width: `${Math.min(percentUsed, 100)}%` }}
                       />
                     </div>
@@ -458,9 +458,8 @@ function CategoryPageContent() {
                       </div>
                       <div className="relative h-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                         <div
-                          className={`h-full ${
-                            sub.percentUsed >= 100 ? "bg-red-500" : sub.percentUsed >= 75 ? "bg-amber-500" : "bg-emerald-500"
-                          }`}
+                          className={`h-full ${sub.percentUsed >= 100 ? "bg-red-500" : sub.percentUsed >= 75 ? "bg-amber-500" : "bg-emerald-500"
+                            }`}
                           style={{ width: `${Math.min(sub.percentUsed, 100)}%` }}
                         />
                       </div>
