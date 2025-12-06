@@ -80,11 +80,24 @@ export function ExpenseList({ selectedMonth = new Date() }) {
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`
     const lastDay = new Date(year, month, 0).getDate() // Get last day of month
     const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+    const selectedYearMonth = `${year}-${String(month).padStart(2, '0')}`
 
-    fetchTransactions({
-      start_date: startDate,
-      end_date: endDate,
+    // Check if we already have transactions for this month in the context
+    // This prevents unnecessary refetches when switching tabs or remounting
+    const hasTransactionsForMonth = transactions.some((t) => {
+      const dateStr = t.date.toString().substring(0, 7) // "YYYY-MM"
+      return dateStr === selectedYearMonth
     })
+
+    // Only fetch if we don't already have transactions for this month
+    if (!hasTransactionsForMonth) {
+      fetchTransactions({
+        start_date: startDate,
+        end_date: endDate,
+      })
+    }
+    // Note: We intentionally don't include transactions in deps to avoid refetching
+    // when transactions update. We only want to check on selectedMonth changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMonth])
 
