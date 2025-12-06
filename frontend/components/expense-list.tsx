@@ -615,76 +615,80 @@ export function ExpenseList({ selectedMonth = new Date() }) {
                                 <SelectItem value="transfer">Transfer</SelectItem>
                               </SelectContent>
                             </Select>
-                            <Select
-                              value={currentCategoryId ? String(currentCategoryId) : "__clear__"}
-                              onValueChange={(value) => handleCategoryChange(expense.id, value)}
-                            >
-                              <SelectTrigger className="h-8 text-xs w-[140px]">
-                                {currentCategoryId ? (() => {
-                                  const cat = categories.find((c) => c.id === currentCategoryId)
-                                  return cat ? (
-                                    <span className="flex items-center text-foreground">
-                                      {cat.icon && <span className="mr-1">{cat.icon}</span>}
-                                      <span>{cat.name}</span>
-                                    </span>
-                                  ) : (
+                            {expense.transaction_type === "expense" &&
+                              <Select
+                                value={currentCategoryId ? String(currentCategoryId) : "__clear__"}
+                                onValueChange={(value) => handleCategoryChange(expense.id, value)}
+                              >
+                                <SelectTrigger className="h-8 text-xs w-[140px]">
+                                  {currentCategoryId ? (() => {
+                                    const cat = categories.find((c) => c.id === currentCategoryId)
+                                    return cat ? (
+                                      <span className="flex items-center text-foreground">
+                                        {cat.icon && <span className="mr-1">{cat.icon}</span>}
+                                        <span>{cat.name}</span>
+                                      </span>
+                                    ) : (
+                                      <SelectValue placeholder="Category" />
+                                    )
+                                  })() : (
                                     <SelectValue placeholder="Category" />
-                                  )
-                                })() : (
-                                  <SelectValue placeholder="Category" />
-                                )}
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="__clear__">
-                                  <span className="text-muted-foreground">Uncategorized</span>
-                                </SelectItem>
-                                {categories.map((category) => (
-                                  <SelectItem key={category.id} value={String(category.id)}>
-                                    <span className="flex items-center">
-                                      {category.icon && <span className="mr-2">{category.icon}</span>}
-                                      <span>{category.name}</span>
-                                    </span>
+                                  )}
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__clear__">
+                                    <span className="text-muted-foreground">Uncategorized</span>
                                   </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <Select
-                              value={currentSubcategoryId ? String(currentSubcategoryId) : "__clear__"}
-                              onValueChange={(value) => handleSubcategoryChange(expense.id, value, currentCategoryId || undefined)}
-                              disabled={!currentCategoryId}
-                            >
-                              <SelectTrigger className="h-8 text-xs w-[140px]">
-                                {currentSubcategoryId ? (() => {
-                                  const sub = availableSubcategories.find((s) => {
-                                    const sId = typeof s.id === "string" ? Number.parseInt(s.id, 10) : s.id
-                                    return sId === currentSubcategoryId
-                                  })
-                                  return sub ? (
-                                    <span className="flex items-center text-foreground">
-                                      {sub.icon && <span className="mr-1">{sub.icon}</span>}
-                                      <span>{sub.name}</span>
-                                    </span>
-                                  ) : (
+                                  {categories.map((category) => (
+                                    <SelectItem key={category.id} value={String(category.id)}>
+                                      <span className="flex items-center">
+                                        {category.icon && <span className="mr-2">{category.icon}</span>}
+                                        <span>{category.name}</span>
+                                      </span>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            }
+                            {expense.transaction_type === "expense" &&
+                              <Select
+                                value={currentSubcategoryId ? String(currentSubcategoryId) : "__clear__"}
+                                onValueChange={(value) => handleSubcategoryChange(expense.id, value, currentCategoryId || undefined)}
+                                disabled={!currentCategoryId}
+                              >
+                                <SelectTrigger className="h-8 text-xs w-[140px]">
+                                  {currentSubcategoryId ? (() => {
+                                    const sub = availableSubcategories.find((s) => {
+                                      const sId = typeof s.id === "string" ? Number.parseInt(s.id, 10) : s.id
+                                      return sId === currentSubcategoryId
+                                    })
+                                    return sub ? (
+                                      <span className="flex items-center text-foreground">
+                                        {sub.icon && <span className="mr-1">{sub.icon}</span>}
+                                        <span>{sub.name}</span>
+                                      </span>
+                                    ) : (
+                                      <SelectValue placeholder="Subcategory" />
+                                    )
+                                  })() : (
                                     <SelectValue placeholder="Subcategory" />
-                                  )
-                                })() : (
-                                  <SelectValue placeholder="Subcategory" />
-                                )}
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="__clear__">
-                                  <span className="text-muted-foreground">None</span>
-                                </SelectItem>
-                                {availableSubcategories.map((subcategory) => (
-                                  <SelectItem key={subcategory.id} value={String(subcategory.id)}>
-                                    <span className="flex items-center">
-                                      {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
-                                      <span>{subcategory.name}</span>
-                                    </span>
+                                  )}
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__clear__">
+                                    <span className="text-muted-foreground">None</span>
                                   </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                                  {availableSubcategories.map((subcategory) => (
+                                    <SelectItem key={subcategory.id} value={String(subcategory.id)}>
+                                      <span className="flex items-center">
+                                        {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
+                                        <span>{subcategory.name}</span>
+                                      </span>
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            }
                           </div>
                         )}
                       </div>
