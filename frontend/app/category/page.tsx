@@ -26,7 +26,15 @@ function CategoryPageContent() {
   const { categories, fetchCategories } = useCategories()
   const { transactions, fetchTransactions } = useTransactions()
   const { budgetTemplate, fetchMonthlyBudget } = useBudget()
-  const [selectedMonth, setSelectedMonth] = useState(new Date())
+  // Initialize selected month from URL params or use current date
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const yearParam = searchParams.get('year')
+    const monthParam = searchParams.get('month')
+    if (yearParam && monthParam) {
+      return new Date(parseInt(yearParam), parseInt(monthParam) - 1, 1)
+    }
+    return new Date()
+  })
   const [category, setCategory] = useState<CategoryResponse | null>(null)
   const [subcategories, setSubcategories] = useState<SubcategoryResponse[]>([])
   const [categoryExpenses, setCategoryExpenses] = useState<TransactionResponse[]>([])
@@ -365,6 +373,10 @@ function CategoryPageContent() {
       <main className="flex-1 container mx-auto px-4 py-8">
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => router.push("/")} className="h-8 w-8">
+              <ArrowLeft className="h-4 w-4" />
+              <span className="sr-only">Back to dashboard</span>
+            </Button>
             <div
               className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xl"
               style={{ backgroundColor: category.color || "#3B82F6" }}

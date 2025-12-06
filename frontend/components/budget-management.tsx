@@ -479,7 +479,9 @@ export function BudgetManagement({ selectedMonth = new Date() }) {
             
             const handleCardClick = () => {
               if (categoryId) {
-                router.push(`/category?id=${categoryId}`)
+                const year = selectedMonth.getFullYear()
+                const month = selectedMonth.getMonth() + 1
+                router.push(`/category?id=${categoryId}&year=${year}&month=${month}`)
               }
             }
 
