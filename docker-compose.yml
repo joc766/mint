@@ -67,8 +67,8 @@ services:
     stdin_open: true
     tty: true
     restart: ${RESTART_POLICY:-no}
-    depends_on:
-       - api
+    # depends_on:
+    #    - api
     networks:
       - plaid_network
 

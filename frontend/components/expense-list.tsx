@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AddExpenseDialog } from "@/components/add-expense-dialog"
 import { Button } from "@/components/ui/button"
-import { Plus, ChevronRight, ChevronDown, CheckSquare, Square, X, Search, Trash2, ArrowUp, ArrowDown } from "lucide-react"
+import { Plus, ChevronRight, ChevronDown, CheckSquare, Square, X, Search, Trash2, ArrowUp, ArrowDown, ChevronLeft } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { useCurrency } from "@/contexts/currency-context"
 import { useTransactions } from "@/contexts/transactions-context"
@@ -34,6 +34,8 @@ export function ExpenseList({ selectedMonth = new Date() }) {
   const [searchQuery, setSearchQuery] = useState("")
   const [sortBy, setSortBy] = useState<"date" | "amount">("date")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
   const { formatAmount } = useCurrency()
   const _router = useRouter()
   const { transactions, isLoading, fetchTransactions, updateTransaction, deleteTransaction } = useTransactions()
@@ -72,6 +74,16 @@ export function ExpenseList({ selectedMonth = new Date() }) {
     fetchSubcategories()
   }, [])
 
+  // Memoize the set of months that have transactions - more efficient than checking every time
+  const monthsWithTransactions = useMemo(() => {
+    const monthSet = new Set<string>()
+    transactions.forEach((t) => {
+      const dateStr = t.date.toString().substring(0, 7) // "YYYY-MM"
+      monthSet.add(dateStr)
+    })
+    return monthSet
+  }, [transactions])
+
   useEffect(() => {
     // Fetch transactions for the selected month
     // Use local date formatting to avoid timezone issues
@@ -82,12 +94,9 @@ export function ExpenseList({ selectedMonth = new Date() }) {
     const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
     const selectedYearMonth = `${year}-${String(month).padStart(2, '0')}`
 
-    // Check if we already have transactions for this month in the context
-    // This prevents unnecessary refetches when switching tabs or remounting
-    const hasTransactionsForMonth = transactions.some((t) => {
-      const dateStr = t.date.toString().substring(0, 7) // "YYYY-MM"
-      return dateStr === selectedYearMonth
-    })
+    // Check if we already have transactions for this month using the memoized set
+    // This is much more efficient than iterating through all transactions
+    const hasTransactionsForMonth = monthsWithTransactions.has(selectedYearMonth)
 
     // Only fetch if we don't already have transactions for this month
     if (!hasTransactionsForMonth) {
@@ -96,10 +105,9 @@ export function ExpenseList({ selectedMonth = new Date() }) {
         end_date: endDate,
       })
     }
-    // Note: We intentionally don't include transactions in deps to avoid refetching
-    // when transactions update. We only want to check on selectedMonth changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMonth])
+    // Reset to first page when month changes
+    setCurrentPage(1)
+  }, [selectedMonth, monthsWithTransactions, fetchTransactions])
 
   const getCategoryName = useCallback((categoryId: number | null | undefined, subcategoryId: number | null | undefined): string => {
     if (subcategoryId) {
@@ -125,10 +133,10 @@ export function ExpenseList({ selectedMonth = new Date() }) {
 
   // Get transactions for the selected month using string-based date comparison
   const monthTransactions = useMemo(() => {
+    const selectedYearMonth = `${selectedMonth.getFullYear()}-${String(selectedMonth.getMonth() + 1).padStart(2, '0')}`
     return transactions.filter((expense) => {
       // Extract year-month from ISO date string to avoid timezone issues
       const dateStr = expense.date.toString().substring(0, 7) // "YYYY-MM"
-      const selectedYearMonth = `${selectedMonth.getFullYear()}-${String(selectedMonth.getMonth() + 1).padStart(2, '0')}`
       return dateStr === selectedYearMonth
     })
   }, [transactions, selectedMonth])
@@ -185,6 +193,8 @@ export function ExpenseList({ selectedMonth = new Date() }) {
     }
 
     setFilteredExpenses(filtered)
+    // Reset to first page when filters change
+    setCurrentPage(1)
   }, [monthTransactions, activeCategoryFilter, activeTransactionTypeFilter, getCategoryName, searchQuery, sortBy, sortDirection])
 
   // Get categories from transactions for the selected month (using string-based date comparison)
@@ -574,8 +584,37 @@ export function ExpenseList({ selectedMonth = new Date() }) {
           {isLoading ? (
             <div className="text-center py-6 text-muted-foreground">Loading transactions...</div>
           ) : filteredExpenses.length > 0 ? (
-            <div className="space-y-4">
-              {filteredExpenses.map((expense) => {
+            <>
+              {/* Pagination info and controls */}
+              <div className="flex items-center justify-between mb-4 text-sm text-muted-foreground">
+                <div>
+                  Showing {Math.min((currentPage - 1) * itemsPerPage + 1, filteredExpenses.length)} - {Math.min(currentPage * itemsPerPage, filteredExpenses.length)} of {filteredExpenses.length} transactions
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={String(itemsPerPage)}
+                    onValueChange={(value) => {
+                      setItemsPerPage(Number.parseInt(value, 10))
+                      setCurrentPage(1)
+                    }}
+                  >
+                    <SelectTrigger className="w-[100px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="10">10 per page</SelectItem>
+                      <SelectItem value="25">25 per page</SelectItem>
+                      <SelectItem value="50">50 per page</SelectItem>
+                      <SelectItem value="100">100 per page</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {filteredExpenses
+                  .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                  .map((expense) => {
                 const isSelected = selectedTransactionIds.has(expense.id)
                 const currentCategoryId = expense.custom_category_id
                 const currentTransactionType = expense.transaction_type
@@ -751,7 +790,63 @@ export function ExpenseList({ selectedMonth = new Date() }) {
                   </div>
                 )
               })}
-            </div>
+              </div>
+
+              {/* Pagination controls */}
+              {filteredExpenses.length > itemsPerPage && (
+                <div className="flex items-center justify-center gap-2 mt-6 pt-4 border-t">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4 mr-1" />
+                    Previous
+                  </Button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: Math.ceil(filteredExpenses.length / itemsPerPage) }, (_, i) => i + 1)
+                      .filter((page) => {
+                        // Show first page, last page, current page, and pages around current
+                        const totalPages = Math.ceil(filteredExpenses.length / itemsPerPage)
+                        return (
+                          page === 1 ||
+                          page === totalPages ||
+                          (page >= currentPage - 1 && page <= currentPage + 1)
+                        )
+                      })
+                      .map((page, index, array) => {
+                        // Add ellipsis if there's a gap
+                        const showEllipsisBefore = index > 0 && page - array[index - 1] > 1
+                        return (
+                          <div key={page} className="flex items-center gap-1">
+                            {showEllipsisBefore && (
+                              <span className="px-2 text-muted-foreground">...</span>
+                            )}
+                            <Button
+                              variant={currentPage === page ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => setCurrentPage(page)}
+                              className="min-w-[40px]"
+                            >
+                              {page}
+                            </Button>
+                          </div>
+                        )
+                      })}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage((prev) => Math.min(Math.ceil(filteredExpenses.length / itemsPerPage), prev + 1))}
+                    disabled={currentPage >= Math.ceil(filteredExpenses.length / itemsPerPage)}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="text-center py-6 text-muted-foreground">
               {transactions.length > 0
