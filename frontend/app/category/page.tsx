@@ -157,11 +157,11 @@ function CategoryPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKey]) // Use monthKey instead of selectedMonth and fetchMonthlyBudget
 
-  // Fetch transactions for selected month
+  // Fetch transactions for selected month (fetch ALL transactions, filter client-side)
   useEffect(() => {
     if (!categoryId) return
 
-    const fetchKey = `transactions-${monthKey}-${categoryId}`
+    const fetchKey = `transactions-${monthKey}`
     if (fetchingRef.current === fetchKey) return // Already fetching
 
     const loadTransactions = async () => {
@@ -174,10 +174,11 @@ function CategoryPageContent() {
 
       fetchingRef.current = fetchKey
       try {
+        // Fetch ALL transactions for the month (no category filter)
+        // This ensures the context has all transactions for proper filtering
         await fetchTransactions({
           start_date: startDate,
           end_date: endDate,
-          category_id: Number.parseInt(categoryId)
         })
         setFetchError(null)
       } catch (err) {
@@ -192,7 +193,7 @@ function CategoryPageContent() {
 
     loadTransactions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthKey, categoryId]) // Use monthKey instead of selectedMonth and fetchTransactions
+  }, [monthKey]) // Only depend on monthKey, not categoryId - we want all transactions for the month
 
   // Calculate category budget and expenses (only when data changes, not on every render)
   useEffect(() => {
@@ -221,11 +222,12 @@ function CategoryPageContent() {
     // Filter transactions for this category and month first
     // Include transactions that have this category_id directly, or have a subcategory that belongs to this category
     const subcategoryIds = subcategories.map((s) => typeof s.id === "string" ? Number.parseInt(s.id, 10) : s.id)
+    // Use string-based date comparison to avoid timezone issues (consistent with expense-list.tsx)
+    const selectedYearMonth = `${selectedMonth.getFullYear()}-${String(selectedMonth.getMonth() + 1).padStart(2, '0')}`
     const filteredExpenses = transactions.filter((t) => {
-      const expenseDate = new Date(t.date)
-      const isCorrectMonth =
-        expenseDate.getMonth() === selectedMonth.getMonth() &&
-        expenseDate.getFullYear() === selectedMonth.getFullYear()
+      // Extract year-month from ISO date string to avoid timezone issues
+      const dateStr = t.date.toString().substring(0, 7) // "YYYY-MM"
+      const isCorrectMonth = dateStr === selectedYearMonth
 
       if (!isCorrectMonth || Number(t.amount) >= 0) return false // Only expenses
 
