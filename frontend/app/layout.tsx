@@ -8,6 +8,7 @@ import { AccountsProvider } from "@/contexts/accounts-context"
 import { TransactionsProvider } from "@/contexts/transactions-context"
 import { CategoriesProvider } from "@/contexts/categories-context"
 import { BudgetProvider } from "@/contexts/budget-context"
+import { MonthProvider } from "@/contexts/month-context"
 import { Toaster } from "@/components/ui/toaster"
 
 const inter = Inter({ subsets: ["latin"] })
@@ -27,12 +28,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <TransactionsProvider>
               <BudgetProvider>
                 <CategoriesProvider>
-                  <ThemeProvider>
-                    <CurrencyProvider>
-                      {children}
-                      <Toaster />
-                    </CurrencyProvider>
-                  </ThemeProvider>
+                  <MonthProvider>
+                    <ThemeProvider>
+                      <CurrencyProvider>
+                        {children}
+                        <Toaster />
+                      </CurrencyProvider>
+                    </ThemeProvider>
+                  </MonthProvider>
                 </CategoriesProvider>
               </BudgetProvider>
             </TransactionsProvider>

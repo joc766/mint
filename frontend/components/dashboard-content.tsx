@@ -10,11 +10,12 @@ import { MonthSelector } from "@/components/month-selector"
 import { useCurrency } from "@/contexts/currency-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useCategories } from "@/contexts/categories-context"
+import { useMonth } from "@/contexts/month-context"
 import { apiClient } from "@/lib/api-client"
 import type { SubcategoryResponse, TransactionResponse } from "@/lib/types"
 
 export function DashboardContent() {
-  const [selectedMonth, setSelectedMonth] = useState(new Date())
+  const { selectedMonth, setSelectedMonth } = useMonth()
   const { formatAmount } = useCurrency()
   const [reportView, setReportView] = useState("monthly")
   const { transactions, fetchTransactions } = useTransactions()
@@ -199,12 +200,12 @@ export function DashboardContent() {
         </TabsList>
 
         <TabsContent value="expenses" className="space-y-4">
-          <ExpenseSummary selectedMonth={selectedMonth} />
-          <ExpenseList selectedMonth={selectedMonth} />
+          <ExpenseSummary />
+          <ExpenseList />
         </TabsContent>
 
         <TabsContent value="budgets">
-          <BudgetManagement selectedMonth={selectedMonth} />
+          <BudgetManagement />
         </TabsContent>
 
         <TabsContent value="reports">

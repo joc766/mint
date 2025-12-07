@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useMemo, Suspense } from "react"
+import { useEffect, useRef, useMemo, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { MonthSelector } from "@/components/month-selector"
@@ -14,6 +14,7 @@ import { useBudget } from "@/contexts/budget-context"
 import { useCurrency } from "@/contexts/currency-context"
 import { useAuth } from "@/contexts/auth-context"
 import { useTransactions } from "@/contexts/transactions-context"
+import { useMonth } from "@/contexts/month-context"
 import { apiClient } from "@/lib/api-client"
 import { useToast } from "@/hooks/use-toast"
 import type { BudgetTemplateEntryUpdate, BudgetTemplateCreate, SubcategoryResponse, CategoryResponse, CategoryCreate, SubcategoryCreate } from "@/lib/types"
@@ -63,16 +64,8 @@ function BudgetPageContent() {
   // Check if we're in default budget mode
   const isDefaultMode = searchParams.get('default') === 'true'
   
-  // Initialize selected month from URL params or use current date
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    if (isDefaultMode) return new Date() // Default mode doesn't use month selection
-    const yearParam = searchParams.get('year')
-    const monthParam = searchParams.get('month')
-    if (yearParam && monthParam) {
-      return new Date(parseInt(yearParam), parseInt(monthParam) - 1, 1)
-    }
-    return new Date()
-  })
+  // Use month from context for consistency across the app
+  const { selectedMonth, setSelectedMonth } = useMonth()
   
   const [subcategories, setSubcategories] = useState<SubcategoryResponse[]>([])
   const [isLoadingSubcategories, setIsLoadingSubcategories] = useState(false)

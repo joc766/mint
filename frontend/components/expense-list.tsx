@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { useCurrency } from "@/contexts/currency-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useCategories } from "@/contexts/categories-context"
+import { useMonth } from "@/contexts/month-context"
 import { CategorizeTransactionDialog } from "@/components/categorize-transaction-dialog"
 import type { TransactionResponse, SubcategoryResponse } from "@/lib/types"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -20,7 +21,8 @@ import { useToast } from "@/hooks/use-toast"
 import { BulkCategorizeDialog } from "@/components/bulk-categorize-dialog"
 import { BulkTransactionTypeDialog } from "@/components/bulk-transaction-type-dialog"
 
-export function ExpenseList({ selectedMonth = new Date() }) {
+export function ExpenseList() {
+  const { selectedMonth } = useMonth()
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false)
   const [isCategorizeOpen, setIsCategorizeOpen] = useState(false)
   const [selectedTransaction, setSelectedTransaction] = useState<TransactionResponse | null>(null)

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useRef, Suspense } from "react"
+import { useEffect, useMemo, useRef, useState, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useCategories } from "@/contexts/categories-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useBudget } from "@/contexts/budget-context"
+import { useMonth } from "@/contexts/month-context"
 import { apiClient } from "@/lib/api-client"
 import { ArrowLeft, FileSpreadsheet } from "lucide-react"
 import type { CategoryResponse, TransactionResponse, SubcategoryResponse } from "@/lib/types"
@@ -26,15 +27,7 @@ function CategoryPageContent() {
   const { categories, fetchCategories } = useCategories()
   const { transactions, fetchTransactions } = useTransactions()
   const { budgetTemplate, fetchMonthlyBudget } = useBudget()
-  // Initialize selected month from URL params or use current date
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const yearParam = searchParams.get('year')
-    const monthParam = searchParams.get('month')
-    if (yearParam && monthParam) {
-      return new Date(parseInt(yearParam), parseInt(monthParam) - 1, 1)
-    }
-    return new Date()
-  })
+  const { selectedMonth, setSelectedMonth } = useMonth()
   const [category, setCategory] = useState<CategoryResponse | null>(null)
   const [subcategories, setSubcategories] = useState<SubcategoryResponse[]>([])
   const [categoryExpenses, setCategoryExpenses] = useState<TransactionResponse[]>([])

@@ -10,6 +10,7 @@ import { useCurrency } from "@/contexts/currency-context"
 import { useBudget } from "@/contexts/budget-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useCategories } from "@/contexts/categories-context"
+import { useMonth } from "@/contexts/month-context"
 import { apiClient } from "@/lib/api-client"
 import type { SubcategoryResponse } from "@/lib/types"
 
@@ -36,7 +37,8 @@ interface CategoryBudget {
   }>
 }
 
-export function BudgetManagement({ selectedMonth = new Date() }) {
+export function BudgetManagement() {
+  const { selectedMonth } = useMonth()
   const router = useRouter()
   const { formatAmount } = useCurrency()
   const { budgetTemplate, fetchMonthlyBudget, updateMonthlyBudget } = useBudget()
@@ -381,9 +383,7 @@ export function BudgetManagement({ selectedMonth = new Date() }) {
         </h2>
         <Button 
           onClick={() => {
-            const year = selectedMonth.getFullYear()
-            const month = selectedMonth.getMonth() + 1
-            router.push(`/budget?year=${year}&month=${month}`)
+            router.push(`/budget`)
           }} 
           variant="outline"
           className="border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
@@ -479,9 +479,7 @@ export function BudgetManagement({ selectedMonth = new Date() }) {
             
             const handleCardClick = () => {
               if (categoryId) {
-                const year = selectedMonth.getFullYear()
-                const month = selectedMonth.getMonth() + 1
-                router.push(`/category?id=${categoryId}&year=${year}&month=${month}`)
+                router.push(`/category?id=${categoryId}`)
               }
             }
 

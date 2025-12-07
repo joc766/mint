@@ -7,11 +7,13 @@ import { useCurrency } from "@/contexts/currency-context"
 import { useTransactions } from "@/contexts/transactions-context"
 import { useBudget } from "@/contexts/budget-context"
 import { useCategories } from "@/contexts/categories-context"
+import { useMonth } from "@/contexts/month-context"
 import { apiClient } from "@/lib/api-client"
 import type { SubcategoryResponse } from "@/lib/types"
 import { TransactionResponse } from "@/lib/types"
 
-export function ExpenseSummary({ selectedMonth = new Date() }) {
+export function ExpenseSummary() {
+  const { selectedMonth } = useMonth()
   const { formatAmount } = useCurrency()
   const { transactions } = useTransactions()
   const { budgetSettings, budgetTemplate, fetchMonthlyBudget } = useBudget()
