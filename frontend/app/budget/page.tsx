@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useMemo, Suspense } from "react"
+import { useEffect, useState, useRef, useMemo, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { MonthSelector } from "@/components/month-selector"
@@ -60,13 +60,13 @@ function BudgetPageContent() {
   const { budgetSettings, fetchBudgetSettings, fetchMonthlyBudget, updateMonthlyBudget, createMonthlyBudget, defaultBudget, fetchDefaultBudget, copyDefaultToMonth, resetMonthToDefault, updateDefaultBudget, createDefaultBudget } = useBudget()
   const { transactions, fetchTransactions } = useTransactions()
   const { toast } = useToast()
-  
+
   // Check if we're in default budget mode
   const isDefaultMode = searchParams.get('default') === 'true'
-  
+
   // Use month from context for consistency across the app
   const { selectedMonth, setSelectedMonth } = useMonth()
-  
+
   const [subcategories, setSubcategories] = useState<SubcategoryResponse[]>([])
   const [isLoadingSubcategories, setIsLoadingSubcategories] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -113,7 +113,7 @@ function BudgetPageContent() {
         const headerHeight = 64 // DashboardHeader height (h-16 = 64px)
         const elementPosition = errorRef.current?.getBoundingClientRect().top || 0
         const offsetPosition = elementPosition + window.pageYOffset - headerHeight - 16 // 16px extra padding
-        
+
         window.scrollTo({
           top: offsetPosition,
           behavior: "smooth"
@@ -143,16 +143,16 @@ function BudgetPageContent() {
       if (!isAuthenticated) return
 
       setIsLoading(true)
-      
+
       // Fetch budget settings and default budget
       await fetchBudgetSettings()
-      await fetchDefaultBudget()
-      
+      const fetchedDefaultBudget = await fetchDefaultBudget()
+
       if (isDefaultMode) {
-        // Load default budget
-        if (defaultBudget?.entries) {
+        // Load default budget - use the fetched value directly instead of context state
+        if (fetchedDefaultBudget?.entries) {
           setEntries(
-            defaultBudget.entries.map((entry) => {
+            fetchedDefaultBudget.entries.map((entry) => {
               const amount = Number(entry.budgeted_amount) || 0
               return {
                 category_id: entry.category_id || null,
@@ -168,9 +168,9 @@ function BudgetPageContent() {
         // Load monthly budget
         const year = selectedMonth.getFullYear()
         const month = selectedMonth.getMonth() + 1
-        
+
         const currentBudget = await fetchMonthlyBudget(year, month)
-        
+
         if (currentBudget?.entries) {
           // Load existing budget entries, ensuring amounts are valid numbers
           setEntries(
@@ -188,9 +188,9 @@ function BudgetPageContent() {
           setEntries([])
         }
       }
-      
+
       await fetchSubcategories()
-      
+
       // Fetch transactions for the selected month (if not in default mode)
       if (!isDefaultMode) {
         const year = selectedMonth.getFullYear()
@@ -200,7 +200,7 @@ function BudgetPageContent() {
         const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
         await fetchTransactions({ start_date: startDate, end_date: endDate })
       }
-      
+
       setIsLoading(false)
     }
 
@@ -208,7 +208,7 @@ function BudgetPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, selectedMonth, isDefaultMode])
 
-    const addEntry = () => {
+  const addEntry = () => {
     const monthlyIncome = budgetSettings ? Number(budgetSettings.monthly_income) || 0 : 0
     const monthlySavingsGoal = budgetSettings ? Number(budgetSettings.monthly_savings_goal) || 0 : 0
     const availableBudget = monthlyIncome - monthlySavingsGoal
@@ -349,7 +349,7 @@ function BudgetPageContent() {
 
     try {
       const { error: apiError } = await apiClient.delete(`/categories/${categoryId}`)
-      
+
       if (apiError) {
         setError(apiError)
         return
@@ -378,7 +378,7 @@ function BudgetPageContent() {
 
     try {
       const { error: apiError } = await apiClient.delete(`/subcategories/${subcategoryId}`)
-      
+
       if (apiError) {
         setError(apiError)
         return
@@ -492,8 +492,8 @@ function BudgetPageContent() {
           return sId === value
         })
         if (selectedSubcategory) {
-          entry.category_id = typeof selectedSubcategory.category_id === "string" 
-            ? Number.parseInt(selectedSubcategory.category_id, 10) 
+          entry.category_id = typeof selectedSubcategory.category_id === "string"
+            ? Number.parseInt(selectedSubcategory.category_id, 10)
             : selectedSubcategory.category_id
         }
       }
@@ -537,17 +537,17 @@ function BudgetPageContent() {
                 return sId === subcategoryId
               })
               if (!sub) return null
-              return typeof sub.category_id === "string" 
-                ? Number.parseInt(sub.category_id, 10) 
+              return typeof sub.category_id === "string"
+                ? Number.parseInt(sub.category_id, 10)
                 : sub.category_id
             })()
-            
+
             if (categoryId) {
               // Calculate category budget (from category-level entries - entries with category_id but no subcategory_id)
               const categoryBudget = newEntries
                 .filter((e) => e.category_id === categoryId && !e.subcategory_id)
                 .reduce((sum, e) => sum + (Number(e.budgeted_amount) || 0), 0)
-              
+
               // Calculate subcategory total (entries with this subcategory_id, which may also have category_id)
               const subcategoryTotal = newEntries
                 .filter((e) => e.subcategory_id === entry.subcategory_id)
@@ -555,7 +555,7 @@ function BudgetPageContent() {
                   const amount = e === entry ? newAmount : (Number(e.budgeted_amount) || 0)
                   return sum + amount
                 }, 0)
-            
+
               if (subcategoryTotal > categoryBudget) {
                 setEntryErrors((prev) => ({
                   ...prev,
@@ -598,8 +598,8 @@ function BudgetPageContent() {
 
     // Filter out entries with 0 amount - these are placeholders
     const validEntries = entries.filter((entry) => {
-      const amount = entry.budgeted_amount !== undefined 
-        ? (typeof entry.budgeted_amount === "string" ? Number.parseFloat(entry.budgeted_amount) : entry.budgeted_amount) 
+      const amount = entry.budgeted_amount !== undefined
+        ? (typeof entry.budgeted_amount === "string" ? Number.parseFloat(entry.budgeted_amount) : entry.budgeted_amount)
         : 0
       return amount > 0
     })
@@ -616,18 +616,18 @@ function BudgetPageContent() {
     // Validate that subcategory totals don't exceed their parent category budgets
     const categoryBudgets = new Map<number, number>()
     const subcategoryTotals = new Map<number, number>()
-    
+
     // First, calculate category-level budgets
     validEntries.forEach((entry) => {
       if (entry.category_id && !entry.subcategory_id) {
-        const categoryId = typeof entry.category_id === "string" 
-          ? Number.parseInt(entry.category_id, 10) 
+        const categoryId = typeof entry.category_id === "string"
+          ? Number.parseInt(entry.category_id, 10)
           : entry.category_id
         const current = categoryBudgets.get(categoryId) || 0
         categoryBudgets.set(categoryId, current + (Number(entry.budgeted_amount) || 0))
       }
     })
-    
+
     // Then, calculate subcategory totals grouped by category
     validEntries.forEach((entry) => {
       if (entry.subcategory_id) {
@@ -645,20 +645,20 @@ function BudgetPageContent() {
               return sId === subcategoryId
             })
             if (sub) {
-              categoryId = typeof sub.category_id === "string" 
-                ? Number.parseInt(sub.category_id, 10) 
+              categoryId = typeof sub.category_id === "string"
+                ? Number.parseInt(sub.category_id, 10)
                 : sub.category_id
             }
           }
         }
-        
+
         if (categoryId) {
           const current = subcategoryTotals.get(categoryId) || 0
           subcategoryTotals.set(categoryId, current + (Number(entry.budgeted_amount) || 0))
         }
       }
     })
-    
+
     // Check if any subcategory totals exceed their category budgets
     for (const [categoryId, subcategoryTotal] of subcategoryTotals.entries()) {
       const categoryBudget = categoryBudgets.get(categoryId) || 0
@@ -692,7 +692,7 @@ function BudgetPageContent() {
         if (isNaN(amount) || amount <= 0) {
           return null // Filter out invalid entries
         }
-        
+
         return {
           category_id:
             entry.category_id !== null
@@ -717,14 +717,14 @@ function BudgetPageContent() {
         total_budget: totalBudget,
         entries: apiEntries,
       }
-      
+
       let success
       if (defaultBudget) {
         success = await updateDefaultBudget(budgetData)
       } else {
         success = await createDefaultBudget(budgetData)
       }
-      
+
       if (success) {
         toast({
           title: "Success",
@@ -777,9 +777,9 @@ function BudgetPageContent() {
           total_budget: totalBudget,
           entries: apiEntries,
         }
-        
+
         const createdBudget = await createMonthlyBudget(budgetCreate)
-        
+
         if (createdBudget) {
           toast({
             title: "Success",
@@ -810,7 +810,7 @@ function BudgetPageContent() {
 
     const year = selectedMonth.getFullYear()
     const month = selectedMonth.getMonth() + 1
-    
+
     // Filter transactions for the selected month
     const monthTransactions = transactions.filter((t) => {
       const dateStr = t.date.toString().substring(0, 7) // "YYYY-MM"
@@ -837,7 +837,7 @@ function BudgetPageContent() {
 
     return { income: totalIncome, expenses: totalExpenses, transfers: totalTransfers }
   }, [transactions, selectedMonth, isDefaultMode])
-  
+
   // Safely calculate total budgeted - only count category-level budgets (not subcategories)
   // Subcategory budgets are nested within their parent category budgets
   const totalBudgeted = entries.reduce((sum, entry) => {
@@ -850,10 +850,10 @@ function BudgetPageContent() {
     if (isNaN(amount)) return sum
     return sum + amount
   }, 0)
-  
+
   const remainingBudget = availableBudget - totalBudgeted
   const isBudgetExceeded = remainingBudget < 0
-  
+
   // Ensure all values are valid numbers (not NaN)
   const safeAvailableBudget = isNaN(availableBudget) ? 0 : availableBudget
   const safeTotalBudgeted = isNaN(totalBudgeted) ? 0 : totalBudgeted
@@ -883,8 +883,8 @@ function BudgetPageContent() {
     // First, find all category-level entries (entries with category_id but no subcategory_id)
     entries.forEach((entry, index) => {
       if (entry.category_id && !entry.subcategory_id) {
-        const entryCategoryId = typeof entry.category_id === "string" 
-          ? Number.parseInt(entry.category_id, 10) 
+        const entryCategoryId = typeof entry.category_id === "string"
+          ? Number.parseInt(entry.category_id, 10)
           : entry.category_id
         const category = categories.find((c) => c.id === entryCategoryId)
         if (category) {
@@ -915,7 +915,7 @@ function BudgetPageContent() {
         })
         if (subcategory) {
           // Use the category_id from the entry if available, otherwise use the subcategory's parent
-          const categoryId = entry.category_id 
+          const categoryId = entry.category_id
             ? (typeof entry.category_id === "string" ? Number.parseInt(entry.category_id, 10) : entry.category_id)
             : (typeof subcategory.category_id === "string" ? Number.parseInt(subcategory.category_id, 10) : subcategory.category_id)
           const category = categories.find((c) => c.id === categoryId)
@@ -944,7 +944,7 @@ function BudgetPageContent() {
   const getCategoryRemainingBudget = (categoryId: number) => {
     const categoryTotal = organizedEntries.find((org) => org.category.id === categoryId)
     if (!categoryTotal) return 0
-    
+
     const categoryBudget = categoryTotal.categoryEntries.reduce(
       (sum, catEntry) => sum + (Number(catEntry.entry.budgeted_amount) || 0),
       0
@@ -953,7 +953,7 @@ function BudgetPageContent() {
       (sum, sub) => sum + (Number(sub.entry.budgeted_amount) || 0),
       0
     )
-    
+
     return categoryBudget - subcategoryTotal
   }
 
@@ -984,8 +984,8 @@ function BudgetPageContent() {
                 <span className="sr-only">Back</span>
               </Button>
               <h1 className="text-2xl font-bold">
-                {isDefaultMode 
-                  ? "Edit Default Budget Template" 
+                {isDefaultMode
+                  ? "Edit Default Budget Template"
                   : `Edit Budget - ${selectedMonth.toLocaleString("default", { month: "long", year: "numeric" })}`
                 }
               </h1>
@@ -996,8 +996,8 @@ function BudgetPageContent() {
           </div>
 
           {error && (
-            <div 
-              ref={errorRef} 
+            <div
+              ref={errorRef}
               className="mb-4 rounded-md border-2 border-red-500 bg-red-50 dark:bg-red-950/30 p-4 text-base font-medium text-red-800 dark:text-red-200 shadow-lg"
             >
               <div className="flex items-start gap-3">
@@ -1011,7 +1011,7 @@ function BudgetPageContent() {
             <div className="mb-4 rounded-md bg-yellow-50 dark:bg-yellow-950/30 p-4 text-sm text-yellow-800 dark:text-yellow-200">
               <p className="font-medium mb-1">Budget Exceeded</p>
               <p>
-                Your current category-level budget entries total {formatAmount(safeTotalBudgeted)}, which exceeds your available budget of {formatAmount(safeAvailableBudget)}. 
+                Your current category-level budget entries total {formatAmount(safeTotalBudgeted)}, which exceeds your available budget of {formatAmount(safeAvailableBudget)}.
                 Please adjust your entries or update your income/savings goal in Settings.
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
@@ -1048,13 +1048,12 @@ function BudgetPageContent() {
                     <div className="space-y-1">
                       <p className="text-sm text-muted-foreground">Remaining Budget</p>
                       <p
-                        className={`text-2xl font-bold ${
-                          isBudgetExceeded
-                            ? "text-red-600 dark:text-red-400"
-                            : safeRemainingBudget === 0
-                              ? "text-yellow-600 dark:text-yellow-400"
-                              : "text-green-600 dark:text-green-400"
-                        }`}
+                        className={`text-2xl font-bold ${isBudgetExceeded
+                          ? "text-red-600 dark:text-red-400"
+                          : safeRemainingBudget === 0
+                            ? "text-yellow-600 dark:text-yellow-400"
+                            : "text-green-600 dark:text-green-400"
+                          }`}
                       >
                         {formatAmount(Math.abs(safeRemainingBudget))}
                       </p>
@@ -1338,7 +1337,7 @@ function BudgetPageContent() {
                                   Add Subcategory
                                 </Button>
                               </div>
-                              
+
                               {/* Show subcategories with budget entries */}
                               {orgEntry.subcategories.map((subEntry) => {
                                 const entryIndex = subEntry.entryIndex
@@ -1351,8 +1350,8 @@ function BudgetPageContent() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => {
-                                          const subcategoryId = typeof subEntry.subcategory.id === "string" 
-                                            ? Number.parseInt(subEntry.subcategory.id, 10) 
+                                          const subcategoryId = typeof subEntry.subcategory.id === "string"
+                                            ? Number.parseInt(subEntry.subcategory.id, 10)
                                             : subEntry.subcategory.id
                                           handleDeleteSubcategory(subcategoryId)
                                         }}
@@ -1409,13 +1408,13 @@ function BudgetPageContent() {
 
                               {/* Show subcategories without budget entries */}
                               {getSubcategoriesForCategory(orgEntry.category.id)
-                                .filter((sub) => 
+                                .filter((sub) =>
                                   !orgEntry.subcategories.some((subEntry) => {
-                                    const subEntryId = typeof subEntry.subcategory.id === "string" 
-                                      ? Number.parseInt(subEntry.subcategory.id, 10) 
+                                    const subEntryId = typeof subEntry.subcategory.id === "string"
+                                      ? Number.parseInt(subEntry.subcategory.id, 10)
                                       : subEntry.subcategory.id
-                                    const subId = typeof sub.id === "string" 
-                                      ? Number.parseInt(sub.id, 10) 
+                                    const subId = typeof sub.id === "string"
+                                      ? Number.parseInt(sub.id, 10)
                                       : sub.id
                                     return subEntryId === subId
                                   })
@@ -1429,8 +1428,8 @@ function BudgetPageContent() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => {
-                                          const subcategoryId = typeof subcategory.id === "string" 
-                                            ? Number.parseInt(subcategory.id, 10) 
+                                          const subcategoryId = typeof subcategory.id === "string"
+                                            ? Number.parseInt(subcategory.id, 10)
                                             : subcategory.id
                                           handleDeleteSubcategory(subcategoryId)
                                         }}
@@ -1445,8 +1444,8 @@ function BudgetPageContent() {
                                         size="sm"
                                         variant="outline"
                                         onClick={() => {
-                                          const subcategoryId = typeof subcategory.id === "string" 
-                                            ? Number.parseInt(subcategory.id, 10) 
+                                          const subcategoryId = typeof subcategory.id === "string"
+                                            ? Number.parseInt(subcategory.id, 10)
                                             : subcategory.id
                                           addSubcategoryBudgetEntry(orgEntry.category.id, subcategoryId)
                                         }}
@@ -1476,177 +1475,177 @@ function BudgetPageContent() {
                     // Entries with category_id/subcategory_id are shown in organizedEntries
                     return !e.category_id && !e.subcategory_id
                   }).length > 0 && (
-                    <div className="space-y-4 pt-4 border-t">
-                      <p className="text-sm font-medium text-muted-foreground">Other Entries:</p>
-                      {entries
-                        .map((entry, index) => {
-                          // Only show entries without category or subcategory
-                          if (entry.category_id || entry.subcategory_id) {
-                            return null
-                          }
-                          return { entry, index }
-                        })
-                        .filter((item): item is { entry: BudgetTemplateEntryUpdate; index: number } => item !== null)
-                        .map(({ entry, index }) => {
+                      <div className="space-y-4 pt-4 border-t">
+                        <p className="text-sm font-medium text-muted-foreground">Other Entries:</p>
+                        {entries
+                          .map((entry, index) => {
+                            // Only show entries without category or subcategory
+                            if (entry.category_id || entry.subcategory_id) {
+                              return null
+                            }
+                            return { entry, index }
+                          })
+                          .filter((item): item is { entry: BudgetTemplateEntryUpdate; index: number } => item !== null)
+                          .map(({ entry, index }) => {
 
-                        const entrySubcategories = entry.category_id
-                          ? getSubcategoriesForCategory(entry.category_id)
-                          : subcategories
+                            const entrySubcategories = entry.category_id
+                              ? getSubcategoriesForCategory(entry.category_id)
+                              : subcategories
 
-                        return (
-                          <div key={index} className="border rounded-lg p-4 space-y-4">
-                            <div className="grid gap-4 md:grid-cols-3">
-                              <div className="space-y-2">
-                            <Label htmlFor={`category-${index}`}>Category (optional)</Label>
-                            <Select
-                              value={entry.category_id !== null ? String(entry.category_id) : undefined}
-                              onValueChange={(value) =>
-                                updateEntry(index, "category_id", value ? Number.parseInt(value, 10) : null)
-                              }
-                              disabled={entry.subcategory_id !== null}
-                            >
-                                  <SelectTrigger id={`category-${index}`} className="w-full">
-                                    {entry.category_id !== null ? (
-                                      (() => {
-                                        const selectedCategory = categories.find(
-                                          (cat) => String(cat.id) === String(entry.category_id)
-                                        )
-                                        return selectedCategory ? (
-                                          <span className="flex items-center text-foreground">
-                                            {selectedCategory.icon && <span className="mr-2">{selectedCategory.icon}</span>}
-                                            <span>{selectedCategory.name}</span>
-                                          </span>
+                            return (
+                              <div key={index} className="border rounded-lg p-4 space-y-4">
+                                <div className="grid gap-4 md:grid-cols-3">
+                                  <div className="space-y-2">
+                                    <Label htmlFor={`category-${index}`}>Category (optional)</Label>
+                                    <Select
+                                      value={entry.category_id !== null ? String(entry.category_id) : undefined}
+                                      onValueChange={(value) =>
+                                        updateEntry(index, "category_id", value ? Number.parseInt(value, 10) : null)
+                                      }
+                                      disabled={entry.subcategory_id !== null}
+                                    >
+                                      <SelectTrigger id={`category-${index}`} className="w-full">
+                                        {entry.category_id !== null ? (
+                                          (() => {
+                                            const selectedCategory = categories.find(
+                                              (cat) => String(cat.id) === String(entry.category_id)
+                                            )
+                                            return selectedCategory ? (
+                                              <span className="flex items-center text-foreground">
+                                                {selectedCategory.icon && <span className="mr-2">{selectedCategory.icon}</span>}
+                                                <span>{selectedCategory.name}</span>
+                                              </span>
+                                            ) : (
+                                              <SelectValue placeholder="Select category" />
+                                            )
+                                          })()
                                         ) : (
                                           <SelectValue placeholder="Select category" />
-                                        )
-                                      })()
-                                    ) : (
-                                      <SelectValue placeholder="Select category" />
-                                    )}
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {categoriesLoading ? (
-                                      <div className="px-2 py-1.5 text-sm text-muted-foreground">Loading...</div>
-                                    ) : categories.length === 0 ? (
-                                      <div className="px-2 py-1.5 text-sm text-muted-foreground">No categories available</div>
-                                    ) : (
-                                      categories.map((category) => (
-                                        <SelectItem key={category.id} value={String(category.id)}>
-                                          {category.icon && <span className="mr-2">{category.icon}</span>}
-                                          {category.name}
-                                        </SelectItem>
-                                      ))
-                                    )}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-
-                              <div className="space-y-2">
-                                <Label htmlFor={`subcategory-${index}`}>Subcategory (optional)</Label>
-                                <Select
-                                  value={entry.subcategory_id !== null ? String(entry.subcategory_id) : undefined}
-                                  onValueChange={(value) =>
-                                    updateEntry(index, "subcategory_id", value ? Number.parseInt(value, 10) : null)
-                                  }
-                                >
-                                  <SelectTrigger id={`subcategory-${index}`} className="w-full">
-                                    {entry.subcategory_id !== null ? (
-                                      (() => {
-                                        const selectedSubcategory = subcategories.find(
-                                          (sub) => String(sub.id) === String(entry.subcategory_id)
-                                        )
-                                        return selectedSubcategory ? (
-                                          <span className="flex items-center text-foreground">
-                                            {selectedSubcategory.icon && <span className="mr-2">{selectedSubcategory.icon}</span>}
-                                            <span>{selectedSubcategory.name}</span>
-                                          </span>
+                                        )}
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {categoriesLoading ? (
+                                          <div className="px-2 py-1.5 text-sm text-muted-foreground">Loading...</div>
+                                        ) : categories.length === 0 ? (
+                                          <div className="px-2 py-1.5 text-sm text-muted-foreground">No categories available</div>
                                         ) : (
-                                          <SelectValue placeholder="Select subcategory" />
-                                        )
-                                      })()
-                                    ) : (
-                                      <SelectValue
-                                        placeholder={
-                                          entry.category_id
-                                            ? "Select subcategory"
-                                            : "Select category first"
-                                        }
-                                      />
-                                    )}
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {isLoadingSubcategories ? (
-                                      <div className="px-2 py-1.5 text-sm text-muted-foreground">Loading...</div>
-                                    ) : entrySubcategories.length === 0 ? (
-                                      <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                                        {entry.category_id ? "No subcategories available" : "Select category first"}
-                                      </div>
-                                    ) : (
-                                      entrySubcategories.map((subcategory) => (
-                                        <SelectItem key={subcategory.id} value={String(subcategory.id)}>
-                                          {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
-                                          {subcategory.name}
-                                        </SelectItem>
-                                      ))
-                                    )}
-                                  </SelectContent>
-                                </Select>
-                              </div>
-
-                              <div className="space-y-2">
-                                <Label htmlFor={`amount-${index}`}>Budget Amount</Label>
-                                <div className="flex gap-2">
-                                  <div className="relative flex-1">
-                                    <span className="absolute left-3 top-2.5">$</span>
-                                    <Input
-                                      id={`amount-${index}`}
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      value={entry.budgeted_amount !== null && entry.budgeted_amount !== undefined && entry.budgeted_amount !== 0 ? entry.budgeted_amount : ""}
-                                      onChange={(e) => {
-                                        const value = e.target.value
-                                        if (value === "") {
-                                          updateEntry(index, "budgeted_amount", 0)
-                                        } else {
-                                          const numValue = Number.parseFloat(value)
-                                          if (!isNaN(numValue)) {
-                                            updateEntry(index, "budgeted_amount", numValue)
-                                          }
-                                        }
-                                      }}
-                                      onBlur={(e) => {
-                                        // Ensure we have a valid number when blurring
-                                        const value = e.target.value
-                                        if (value === "" || value === "0") {
-                                          updateEntry(index, "budgeted_amount", 0)
-                                        }
-                                      }}
-                                      onWheel={(e) => {
-                                        e.currentTarget.blur()
-                                      }}
-                                      className="pl-7"
-                                    />
+                                          categories.map((category) => (
+                                            <SelectItem key={category.id} value={String(category.id)}>
+                                              {category.icon && <span className="mr-2">{category.icon}</span>}
+                                              {category.name}
+                                            </SelectItem>
+                                          ))
+                                        )}
+                                      </SelectContent>
+                                    </Select>
                                   </div>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => removeEntry(index)}
-                                    className="text-red-600 hover:text-red-700"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+
+                                  <div className="space-y-2">
+                                    <Label htmlFor={`subcategory-${index}`}>Subcategory (optional)</Label>
+                                    <Select
+                                      value={entry.subcategory_id !== null ? String(entry.subcategory_id) : undefined}
+                                      onValueChange={(value) =>
+                                        updateEntry(index, "subcategory_id", value ? Number.parseInt(value, 10) : null)
+                                      }
+                                    >
+                                      <SelectTrigger id={`subcategory-${index}`} className="w-full">
+                                        {entry.subcategory_id !== null ? (
+                                          (() => {
+                                            const selectedSubcategory = subcategories.find(
+                                              (sub) => String(sub.id) === String(entry.subcategory_id)
+                                            )
+                                            return selectedSubcategory ? (
+                                              <span className="flex items-center text-foreground">
+                                                {selectedSubcategory.icon && <span className="mr-2">{selectedSubcategory.icon}</span>}
+                                                <span>{selectedSubcategory.name}</span>
+                                              </span>
+                                            ) : (
+                                              <SelectValue placeholder="Select subcategory" />
+                                            )
+                                          })()
+                                        ) : (
+                                          <SelectValue
+                                            placeholder={
+                                              entry.category_id
+                                                ? "Select subcategory"
+                                                : "Select category first"
+                                            }
+                                          />
+                                        )}
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {isLoadingSubcategories ? (
+                                          <div className="px-2 py-1.5 text-sm text-muted-foreground">Loading...</div>
+                                        ) : entrySubcategories.length === 0 ? (
+                                          <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                            {entry.category_id ? "No subcategories available" : "Select category first"}
+                                          </div>
+                                        ) : (
+                                          entrySubcategories.map((subcategory) => (
+                                            <SelectItem key={subcategory.id} value={String(subcategory.id)}>
+                                              {subcategory.icon && <span className="mr-2">{subcategory.icon}</span>}
+                                              {subcategory.name}
+                                            </SelectItem>
+                                          ))
+                                        )}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+
+                                  <div className="space-y-2">
+                                    <Label htmlFor={`amount-${index}`}>Budget Amount</Label>
+                                    <div className="flex gap-2">
+                                      <div className="relative flex-1">
+                                        <span className="absolute left-3 top-2.5">$</span>
+                                        <Input
+                                          id={`amount-${index}`}
+                                          type="number"
+                                          min="0"
+                                          step="0.01"
+                                          value={entry.budgeted_amount !== null && entry.budgeted_amount !== undefined && entry.budgeted_amount !== 0 ? entry.budgeted_amount : ""}
+                                          onChange={(e) => {
+                                            const value = e.target.value
+                                            if (value === "") {
+                                              updateEntry(index, "budgeted_amount", 0)
+                                            } else {
+                                              const numValue = Number.parseFloat(value)
+                                              if (!isNaN(numValue)) {
+                                                updateEntry(index, "budgeted_amount", numValue)
+                                              }
+                                            }
+                                          }}
+                                          onBlur={(e) => {
+                                            // Ensure we have a valid number when blurring
+                                            const value = e.target.value
+                                            if (value === "" || value === "0") {
+                                              updateEntry(index, "budgeted_amount", 0)
+                                            }
+                                          }}
+                                          onWheel={(e) => {
+                                            e.currentTarget.blur()
+                                          }}
+                                          className="pl-7"
+                                        />
+                                      </div>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeEntry(index)}
+                                        className="text-red-600 hover:text-red-700"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                    {entryErrors[index] && (
+                                      <p className="text-xs text-red-600 dark:text-red-400">{entryErrors[index]}</p>
+                                    )}
+                                  </div>
                                 </div>
-                                {entryErrors[index] && (
-                                  <p className="text-xs text-red-600 dark:text-red-400">{entryErrors[index]}</p>
-                                )}
                               </div>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
+                            )
+                          })}
+                      </div>
+                    )}
                 </>
               )}
             </CardContent>
@@ -1954,7 +1953,7 @@ function BudgetPageContent() {
           <DialogHeader>
             <DialogTitle>Reset to Default Budget</DialogTitle>
             <DialogDescription>
-              This will replace your current month&apos;s budget with your default budget template. 
+              This will replace your current month&apos;s budget with your default budget template.
               All current entries will be replaced. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>

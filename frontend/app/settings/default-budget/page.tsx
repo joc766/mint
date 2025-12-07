@@ -59,7 +59,7 @@ export default function DefaultBudgetPage() {
             <CardHeader>
               <CardTitle>Default Budget Template</CardTitle>
               <CardDescription>
-                This budget template will be used as the baseline for creating new monthly budgets. 
+                This budget template will be used as the baseline for creating new monthly budgets.
                 Changes here won&apos;t affect your existing monthly budgets.
               </CardDescription>
             </CardHeader>
@@ -77,7 +77,7 @@ export default function DefaultBudgetPage() {
                   </div>
                 </div>
               )}
-              
+
               <MonthlyBudgetSetup onComplete={handleComplete} isDefault={true} />
             </CardContent>
           </Card>
